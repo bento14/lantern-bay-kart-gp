@@ -4,16 +4,21 @@
 // spark all draw here so effects read before they hit.
 
 import { roundRect } from './track-renderer.js';
+import { drawSlipstreamWake } from './slipstream.js';
+import { drawConfettiAndFireworks } from './festival-fx.js';
 
 export function drawKarts(ctx, race, camera, view) {
   ctx.save();
   ctx.translate(view.width / 2, view.height / 2);
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -camera.y);
+  drawSkidMarks(ctx, race);
   drawParticles(ctx, race);
+  for (const kart of race.karts) drawSlipstreamWake(ctx, race, kart);
   const ordered = [...race.karts].sort((a, b) => a.y - b.y);
   for (const kart of ordered) drawKart(ctx, race, kart);
   drawSeekers(ctx, race);
+  drawConfettiAndFireworks(ctx, race);
   ctx.restore();
   drawNamePlates(ctx, race, camera, view);
 }
@@ -29,6 +34,7 @@ function drawKart(ctx, race, kart) {
   ctx.fill();
   const spin = now < kart.spinUntil ? kart.spinAngle : 0;
   ctx.rotate(kart.angle + spin);
+  ctx.scale(1.32, 1.32); // festival karts: big enough to read shrunk
 
   if (now < kart.boostUntil) drawBoostFlame(ctx, race, kart);
   if (kart.drift.active) drawDriftSmoke(ctx, kart);
@@ -80,6 +86,7 @@ function drawKart(ctx, race, kart) {
   ctx.beginPath();
   ctx.ellipse(2, 0, 5.5, 7.5, 0, -Math.PI / 2, Math.PI / 2);
   ctx.fill();
+  drawDriverSpecies(ctx, kart);
   // Number roundel on the nose.
   ctx.beginPath();
   ctx.arc(19, 0, 7.5, 0, Math.PI * 2);
@@ -119,20 +126,90 @@ function drawKart(ctx, race, kart) {
   }
 }
 
+// Character silhouettes: each racer's helmet carries its species — cat and
+// fox ears, frog eyes, bat wings, owl tufts, bear rounds, hare lengths —
+// so the eight drivers differ by shape, not colour alone.
+function drawDriverSpecies(ctx, kart) {
+  const colour = kart.accent === '#ffffff' ? '#ffd23e' : kart.accent;
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = 'rgba(10,14,24,0.8)';
+  ctx.lineWidth = 2;
+  const ear = (x, y, flip) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 9, y + flip * 11);
+    ctx.lineTo(x + 5, y + flip * 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  if (kart.species === 'cat' || kart.species === 'fox') {
+    ear(-9, -8, -1); ear(-9, 8, 1);
+  } else if (kart.species === 'hare') {
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(-11, side * 6);
+      ctx.rotate(side * 0.5);
+      roundRect(ctx, -13, -3, 15, 6, 3);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (kart.species === 'frog') {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(1, side * 9, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f4f7ff'; ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(2.5, side * 9, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#10131c'; ctx.fill();
+    }
+  } else if (kart.species === 'bat') {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-6, side * 8);
+      ctx.lineTo(-20, side * 20);
+      ctx.lineTo(-12, side * 9);
+      ctx.lineTo(-19, side * 7);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+  } else if (kart.species === 'bear') {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(-10, side * 9, 5.5, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+  } else { // owl tufts
+    ear(-6, -9, -1); ear(-6, 9, 1);
+  }
+}
+
+function drawSkidMarks(ctx, race) {
+  for (const mark of race.skidMarks) {
+    const age = (race.time - mark.bornAt) / 6;
+    ctx.globalAlpha = 0.5 * (1 - age);
+    ctx.fillStyle = '#10131c';
+    ctx.beginPath();
+    ctx.arc(mark.x, mark.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawBoostFlame(ctx, race, kart) {
   const flicker = 0.8 + Math.sin(race.time * 34 + kart.slot) * 0.25;
   ctx.save();
   ctx.translate(-26, 0);
   ctx.beginPath();
-  ctx.moveTo(0, -11);
-  ctx.quadraticCurveTo(-34 * flicker, 0, 0, 11);
-  ctx.quadraticCurveTo(-12, 0, 0, -11);
+  ctx.moveTo(0, -14);
+  ctx.quadraticCurveTo(-52 * flicker, 0, 0, 14);
+  ctx.quadraticCurveTo(-16, 0, 0, -14);
   ctx.fillStyle = '#ff8a3d';
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(0, -6);
-  ctx.quadraticCurveTo(-20 * flicker, 0, 0, 6);
-  ctx.quadraticCurveTo(-7, 0, 0, -6);
+  ctx.moveTo(0, -8);
+  ctx.quadraticCurveTo(-32 * flicker, 0, 0, 8);
+  ctx.quadraticCurveTo(-10, 0, 0, -8);
   ctx.fillStyle = '#ffd23e';
   ctx.fill();
   ctx.restore();
@@ -144,7 +221,7 @@ function drawDriftSmoke(ctx, kart) {
   ctx.globalAlpha = 0.75;
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.arc(-20, side * 19, 6 + kart.drift.charge * 3, 0, Math.PI * 2);
+    ctx.arc(-20, side * 19, 9 + kart.drift.charge * 5, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -206,18 +283,18 @@ function drawNamePlates(ctx, race, camera, view) {
     const sy = view.height / 2 + (kart.y - camera.y) * camera.zoom;
     if (sx < -70 || sx > view.width + 70 || sy < -50 || sy > view.height + 50) continue;
     const label = `${kart.position} ${kart.name}`;
-    ctx.font = kart.isPlayer ? 'bold 15px system-ui, sans-serif' : 'bold 12.5px system-ui, sans-serif';
-    const w = ctx.measureText(label).width + 16;
-    ctx.fillStyle = kart.isPlayer ? 'rgba(255,64,64,0.92)' : 'rgba(10,14,24,0.72)';
-    roundRect(ctx, sx - w / 2, sy - 52, w, 21, 8);
+    ctx.font = kart.isPlayer ? 'bold 17px system-ui, sans-serif' : 'bold 14.5px system-ui, sans-serif';
+    const w = ctx.measureText(label).width + 18;
+    ctx.fillStyle = kart.isPlayer ? 'rgba(255,64,64,0.95)' : 'rgba(10,14,24,0.78)';
+    roundRect(ctx, sx - w / 2, sy - 64, w, 25, 9);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, sx, sy - 41);
+    ctx.fillText(label, sx, sy - 51);
     if (kart.isPlayer) {
       ctx.beginPath();
-      ctx.moveTo(sx - 8, sy - 30);
-      ctx.lineTo(sx + 8, sy - 30);
-      ctx.lineTo(sx, sy - 19);
+      ctx.moveTo(sx - 9, sy - 38);
+      ctx.lineTo(sx + 9, sy - 38);
+      ctx.lineTo(sx, sy - 25);
       ctx.closePath();
       ctx.fillStyle = '#ff4040';
       ctx.fill();
