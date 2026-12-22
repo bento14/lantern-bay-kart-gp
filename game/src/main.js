@@ -130,7 +130,7 @@ function updateSimulation(dt) {
   const leadY = player.y + Math.sin(player.angle) * 90;
   camera.x += (leadX - camera.x) * Math.min(1, dt * 4.2);
   camera.y += (leadY - camera.y) * Math.min(1, dt * 4.2);
-  const targetZoom = race.time < player.boostUntil ? 0.94 : 1.04;
+  const targetZoom = race.time < player.boostUntil ? 1.02 : 1.14;
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 2.2);
   if (race.phase === 'finished' && screen === 'race') {
     screen = 'results';
