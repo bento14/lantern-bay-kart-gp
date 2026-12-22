@@ -6,8 +6,8 @@
 export const STEP = 1 / 60; // fixed simulation timestep (seconds)
 export const TOTAL_LAPS = 3;
 export const RACER_COUNT = 8;
-export const KART_RADIUS = 17;
-export const TRACK_HALF_WIDTH = 96;
+export const KART_RADIUS = 19;
+export const TRACK_HALF_WIDTH = 106;
 
 export const PHYSICS = {
   engineAccel: 340, // px/s^2 along the nose
@@ -39,14 +39,14 @@ export const ITEM_INFO = {
 
 // The player is YOU, starting last on the grid: the comeback is the game.
 export const RACERS = [
-  { name: 'PIP', colour: '#ffcf3f', accent: '#8a5a00', skill: 0.95 },
-  { name: 'MOSS', colour: '#58d977', accent: '#14532d', skill: 0.94 },
-  { name: 'VEX', colour: '#b78bff', accent: '#3b1d6e', skill: 0.958 },
-  { name: 'RUE', colour: '#ff7ab6', accent: '#6e1039', skill: 0.93 },
-  { name: 'ORIN', colour: '#4fd8ff', accent: '#0b4a63', skill: 0.945 },
-  { name: 'TALO', colour: '#ff8a3d', accent: '#6e2f00', skill: 0.92 },
-  { name: 'WREN', colour: '#e8f4ff', accent: '#33506e', skill: 0.935 },
-  { name: 'YOU', colour: '#ff4040', accent: '#ffffff', skill: 1, isPlayer: true },
+  { name: 'PIP', species: 'cat', colour: '#ffcf3f', accent: '#8a5a00', skill: 0.95 },
+  { name: 'MOSS', species: 'frog', colour: '#58d977', accent: '#14532d', skill: 0.94 },
+  { name: 'VEX', species: 'bat', colour: '#b78bff', accent: '#3b1d6e', skill: 0.958 },
+  { name: 'RUE', species: 'fox', colour: '#ff7ab6', accent: '#6e1039', skill: 0.93 },
+  { name: 'ORIN', species: 'owl', colour: '#4fd8ff', accent: '#0b4a63', skill: 0.945 },
+  { name: 'TALO', species: 'bear', colour: '#ff8a3d', accent: '#6e2f00', skill: 0.92 },
+  { name: 'WREN', species: 'hare', colour: '#e8f4ff', accent: '#33506e', skill: 0.935 },
+  { name: 'YOU', species: 'cat', colour: '#ff4040', accent: '#ffffff', skill: 1, isPlayer: true },
 ];
 
 // Two circuits. Points are spline control points in world pixels; the
