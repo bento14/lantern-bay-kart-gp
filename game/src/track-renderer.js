@@ -4,6 +4,8 @@
 // stalls. Clear edges and readable pickups are judge criteria, so every
 // gameplay object gets a bright outline and a label-sized silhouette.
 
+import { drawGrandstandCrowd } from './festival-fx.js';
+
 export function drawWorld(ctx, race, camera, view) {
   const palette = race.track.definition.palette;
   ctx.fillStyle = palette.sky;
@@ -14,6 +16,7 @@ export function drawWorld(ctx, race, camera, view) {
   ctx.translate(-camera.x, -camera.y);
   drawGround(ctx, race, camera, view);
   drawDecorations(ctx, race); // behind the road: scenery never covers racing
+  drawGrandstandCrowd(ctx, race);
   drawShortcut(ctx, race);
   drawRoad(ctx, race);
   drawStartFinish(ctx, race);
@@ -106,13 +109,35 @@ function drawShortcut(ctx, race) {
   ctx.beginPath();
   track.shortcut.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
   ctx.strokeStyle = palette.dirt;
-  ctx.lineWidth = 118;
+  ctx.lineWidth = 136;
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,233,201,0.5)';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(255,233,201,0.85)';
+  ctx.lineWidth = 6;
   ctx.setLineDash([22, 30]);
   ctx.stroke();
   ctx.setLineDash([]);
+  // Amber chevrons marching down the cut: the fast way announces itself.
+  for (let i = 0; i < track.shortcut.length - 1; i += 1) {
+    const a = track.shortcut[i];
+    const b = track.shortcut[i + 1];
+    for (const t of [0.3, 0.62]) {
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t;
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#ffd23e';
+      ctx.beginPath();
+      ctx.moveTo(20, 0);
+      ctx.lineTo(-8, -24);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-8, 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 }
 
 export function drawShortcutSign(ctx, race) {
@@ -153,15 +178,30 @@ function drawStartFinish(ctx, race) {
       ctx.fillRect(-cellH * cols / 2 + c * cellH, -track.halfWidth + r * cellW, cellH, cellW);
     }
   }
-  // Gantry posts + banner so the finish reads from far away.
+  // Gantry arch across the whole road: checkered banner, FINISH in the
+  // middle, readable from the back of the grid and in a shrunk cover.
   ctx.fillStyle = '#20263a';
-  ctx.fillRect(-10, -track.halfWidth - 46, 20, 46);
-  ctx.fillRect(-10, track.halfWidth, 20, 46);
+  ctx.fillRect(-13, -track.halfWidth - 52, 26, 52);
+  ctx.fillRect(-13, track.halfWidth, 26, 52);
+  for (let i = 0; i < 14; i += 1) {
+    const y = -track.halfWidth - 44 + i * ((track.halfWidth * 2 + 88) / 14);
+    ctx.fillStyle = i % 2 ? '#10131c' : '#f4f7ff';
+    ctx.fillRect(-17, y, 34, (track.halfWidth * 2 + 88) / 14);
+  }
   ctx.fillStyle = '#ff5340';
-  roundRect(ctx, -16, -track.halfWidth - 58, 32, track.halfWidth * 2 + 116, 10);
-  ctx.globalAlpha = 0.16;
+  roundRect(ctx, -30, -86, 60, 172, 12);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#fff3b0';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.save();
+  ctx.rotate(Math.PI / 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 40px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('FINISH', 0, 2);
+  ctx.restore();
   ctx.restore();
   drawFinishLabel(ctx, race);
 }
@@ -169,12 +209,12 @@ function drawStartFinish(ctx, race) {
 function drawFinishLabel(ctx, race) {
   const start = race.track.samples[0];
   ctx.save();
-  ctx.translate(start.x, start.y - race.track.halfWidth - 74);
-  ctx.fillStyle = 'rgba(10,14,24,0.82)';
-  roundRect(ctx, -92, -24, 184, 44, 10);
+  ctx.translate(start.x, start.y - race.track.halfWidth - 86);
+  ctx.fillStyle = 'rgba(10,14,24,0.88)';
+  roundRect(ctx, -118, -30, 236, 56, 12);
   ctx.fill();
   ctx.fillStyle = '#ffd23e';
-  ctx.font = 'bold 27px system-ui, sans-serif';
+  ctx.font = 'bold 36px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('★ FINISH ★', 0, 0);
@@ -237,16 +277,16 @@ function drawItemCrates(ctx, race) {
     ctx.translate(crate.x, crate.y + bob);
     ctx.rotate(Math.sin(race.time * 2 + crate.y * 0.01) * 0.14);
     ctx.shadowColor = '#ffb84d';
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 26;
     ctx.fillStyle = '#ff9d2e';
-    roundRect(ctx, -21, -21, 42, 42, 9);
+    roundRect(ctx, -27, -27, 54, 54, 11);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = '#fff3b0';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 5;
     ctx.stroke();
     ctx.fillStyle = '#5a2c00';
-    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.font = 'bold 40px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('?', 0, 2);
