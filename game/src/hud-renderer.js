@@ -4,8 +4,8 @@
 // huge — the judge reads a shrunk contact sheet, so LAP 2/3 and 3rd must
 // survive being small.
 
-import { TOTAL_LAPS, ITEM_INFO, CONTROLS_TEXT, TRACKS } from './config.js';
-import { formatRaceTime, ordinal } from './race-state.js';
+import { TOTAL_LAPS, ITEM_INFO, ITEM_IDS, CONTROLS_TEXT, TRACKS } from './config.js';
+import { formatRaceTime, ordinal, liveGapSeconds } from './race-state.js';
 import { roundRect } from './track-renderer.js';
 
 export function drawHud(ctx, race, view, ui) {
@@ -64,7 +64,7 @@ function drawPositionBadge(ctx, race, view) {
 }
 
 function drawStandings(ctx, race) {
-  panel(ctx, 18, 148, 168, 30 + race.karts.length * 27);
+  panel(ctx, 18, 148, 222, 30 + race.karts.length * 27);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffd23e';
@@ -78,10 +78,16 @@ function drawStandings(ctx, race) {
     ctx.fillStyle = kart.isPlayer ? '#ffd23e' : '#e8f4ff';
     ctx.font = kart.isPlayer ? 'bold 17px system-ui, sans-serif' : '600 16px system-ui, sans-serif';
     ctx.fillText(`${i + 1}. ${kart.name}`, 56, y);
+    // Live gap to the leader: the comeback, quantified every frame.
+    ctx.textAlign = 'right';
+    ctx.fillStyle = i === 0 ? '#ffd23e' : '#9fd8ff';
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.fillText(i === 0 ? 'LEADER' : `+${liveGapSeconds(race, kart).toFixed(2)}s`, 196, y);
+    ctx.textAlign = 'left';
     if (kart.item) {
       ctx.fillStyle = ITEM_INFO[kart.item].colour;
       ctx.beginPath();
-      ctx.arc(164, y, 6, 0, Math.PI * 2);
+      ctx.arc(216, y, 6, 0, Math.PI * 2);
       ctx.fill();
     }
   });
@@ -146,18 +152,22 @@ function drawItemSlot(ctx, race, view) {
   ctx.fillText('ITEM  [E]', x + 16, y + 20);
   const rolling = player.item && race.time < player.itemRollAt;
   if (player.item) {
-    const info = ITEM_INFO[player.item];
+    // Item roulette: the slot visibly cycles every item before it lands.
+    const shownId = rolling
+      ? ITEM_IDS[Math.floor(race.time * 11) % ITEM_IDS.length]
+      : player.item;
+    const info = ITEM_INFO[shownId];
     ctx.fillStyle = info.colour;
     roundRect(ctx, x + 16, y + 34, 52, 52, 12);
     ctx.fill();
     ctx.fillStyle = '#10131c';
     ctx.font = 'bold 26px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(rolling ? '?' : info.short[0], x + 42, y + 61);
+    ctx.fillText(info.short[0], x + 42, y + 61);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 21px system-ui, sans-serif';
-    ctx.fillText(rolling ? 'ROLLING…' : info.name, x + 80, y + 52);
+    ctx.fillText(rolling ? `${info.name}?` : info.name, x + 80, y + 52);
     ctx.fillStyle = '#c9d8ea';
     ctx.font = '600 15px system-ui, sans-serif';
     ctx.fillText(info.hint, x + 80, y + 78);
@@ -199,9 +209,11 @@ function drawSpeedometer(ctx, race, view) {
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillStyle = '#9fd8ff';
   ctx.fillText('km/h', x + 138, y + 52);
-  const driftTier = player.drift.active
-    ? (player.drift.charge >= 1.5 ? 'DRIFT ★★ release!' : player.drift.charge >= 0.75 ? 'DRIFT ★ charged' : 'DRIFT…')
-    : race.time < player.boostUntil ? 'BOOST!' : player.offTrack ? 'OFF TRACK!' : '';
+  const driftTier = player.draft > 0.55
+    ? 'SLIPSTREAM! >>'
+    : player.drift.active
+      ? (player.drift.charge >= 1.5 ? 'DRIFT ★★ release!' : player.drift.charge >= 0.75 ? 'DRIFT ★ charged' : 'DRIFT…')
+      : race.time < player.boostUntil ? 'BOOST!' : player.offTrack ? 'OFF TRACK!' : '';
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillText(driftTier, x + 89, y + 80);
@@ -230,16 +242,16 @@ function drawCountdown(ctx, race, view) {
 export function drawBanner(ctx, text, view) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 54px system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 64;
+  ctx.font = 'bold 44px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 56;
   ctx.fillStyle = 'rgba(8,12,22,0.82)';
-  roundRect(ctx, view.width / 2 - w / 2, view.height * 0.2, w, 84, 18);
+  roundRect(ctx, view.width / 2 - w / 2, view.height * 0.155, w, 68, 16);
   ctx.fill();
   ctx.strokeStyle = '#ffd23e';
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.fillStyle = '#ffd23e';
-  ctx.fillText(text, view.width / 2, view.height * 0.2 + 44);
+  ctx.fillText(text, view.width / 2, view.height * 0.155 + 36);
 }
 
 export function drawMenu(ctx, view, ui) {
@@ -255,7 +267,7 @@ export function drawMenu(ctx, view, ui) {
   ctx.fillText('LANTERN BAY KART GP', view.width / 2, 104);
   ctx.font = 'bold 25px system-ui, sans-serif';
   ctx.fillStyle = '#e8f4ff';
-  ctx.fillText('8 karts · 3 laps · drift, items and a shortcut — cross the finish first', view.width / 2, 158);
+  ctx.fillText('8 karts · 3 laps · slipstream, drift, item roulette, shortcut — finish first', view.width / 2, 158);
 
   TRACKS.forEach((track, i) => {
     const w = 430;
@@ -300,7 +312,7 @@ export function drawMenu(ctx, view, ui) {
 }
 
 export function drawResults(ctx, race, view, ui) {
-  ctx.fillStyle = 'rgba(5,10,18,0.66)';
+  ctx.fillStyle = 'rgba(5,10,18,0.42)'; // track + confetti stay visible
   ctx.fillRect(0, 0, view.width, view.height);
   const player = race.player;
   ctx.textAlign = 'center';
@@ -320,6 +332,7 @@ export function drawResults(ctx, race, view, ui) {
   const x = view.width / 2 - tableW / 2;
   let y = 188;
   panel(ctx, x, y, tableW, race.karts.length * 44 + 24);
+  let previousGap = 0;
   race.standings.forEach((kart, i) => {
     const rowY = y + 34 + i * 44;
     ctx.fillStyle = kart.colour;
@@ -330,7 +343,13 @@ export function drawResults(ctx, race, view, ui) {
     ctx.font = kart.isPlayer ? 'bold 26px system-ui, sans-serif' : '600 24px system-ui, sans-serif';
     ctx.fillText(`${i + 1}. ${kart.name}${kart.isPlayer ? '  ← YOU' : ''}`, x + 70, rowY);
     ctx.textAlign = 'right';
-    ctx.fillText(kart.finished ? formatRaceTime(kart.finishTime) : `lap ${kart.lap}`, x + tableW - 28, rowY);
+    // Gaps never go backwards down the table: estimates for karts still
+    // rolling are floored just behind the kart above them.
+    const gapSeconds = Math.max(liveGapSeconds(race, kart), previousGap + 0.14);
+    if (i > 0) previousGap = gapSeconds;
+    const gap = i === 0 ? formatRaceTime(kart.finishTime)
+      : `+${gapSeconds.toFixed(2)}s`;
+    ctx.fillText(kart.finished || i > 0 ? gap : `lap ${kart.lap}`, x + tableW - 28, rowY);
     ctx.textAlign = 'center';
   });
   y += race.karts.length * 44 + 48;
