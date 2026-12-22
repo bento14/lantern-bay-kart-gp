@@ -9,6 +9,8 @@ import { createKartState, stepKartPhysics, applyHit } from './kart-physics.js';
 import { aiInput, rubberBandFactor } from './ai-driver.js';
 import { rollItem, useItem, stepHazards } from './items.js';
 import { makeRng } from './seeded-rng.js';
+import { updateSlipstreamDraft } from './slipstream.js';
+import { spawnConfettiCannon, spawnFirework, stepFestivalFx } from './festival-fx.js';
 
 export function createRace(trackDefinition, seed) {
   const track = buildTrack(trackDefinition);
@@ -23,6 +25,9 @@ export function createRace(trackDefinition, seed) {
     slicks: [],
     seekers: [],
     particles: [],
+    confetti: [], // festival cannons (GO, final lap, finish)
+    fireworks: [], // winner celebration over the line
+    skidMarks: [], // drift ribbons that stay on the road
     events: [],
     pendingItemUse: [],
     message: '',
@@ -43,8 +48,8 @@ export function createRace(trackDefinition, seed) {
 // Two-by-four grid behind the finish line, player in the last slot.
 export function placeOnGrid(race, kart, slot) {
   const row = Math.floor(slot / 2);
-  const column = slot % 2 === 0 ? -0.42 : 0.42;
-  const s = -70 - row * 64;
+  const column = slot % 2 === 0 ? -0.48 : 0.48;
+  const s = -80 - row * 98; // roomier grid: bigger karts, readable plates
   const spot = pointAt(race.track, s, column);
   kart.x = spot.x;
   kart.y = spot.y;
@@ -76,6 +81,12 @@ export function stepRace(race, dt, playerInput) {
       race.message = 'GO!';
       race.messageUntil = race.time + 1.1;
       race.events.push('go');
+      // Confetti cannons either side of the gantry on the launch.
+      const start = race.track.samples[0];
+      const nx = -Math.sin(start.angle);
+      const ny = Math.cos(start.angle);
+      spawnConfettiCannon(race, start.x + nx * 130, start.y + ny * 130, 80);
+      spawnConfettiCannon(race, start.x - nx * 130, start.y - ny * 130, 80);
     }
     return;
   }
@@ -104,10 +115,13 @@ export function stepRace(race, dt, playerInput) {
   }
 
   for (const kart of race.pendingItemUse) useItem(race, kart);
+  updateSlipstreamDraft(race, dt);
   resolveKartCollisions(race);
   stepPickups(race);
   stepHazards(race, dt);
   stepParticles(race, dt);
+  stepFestivalFx(race, dt);
+  stepSkidMarks(race);
   updatePositions(race);
 }
 
@@ -133,7 +147,9 @@ function trackKartProgress(race, kart, dt) {
 
   if (near.s > track.length * 0.45 && near.s < track.length * 0.75) kart.halfway = true;
   const crossedLine = previousS > track.length * 0.82 && near.s < track.length * 0.18;
-  if (crossedLine && kart.halfway && race.phase === 'racing' && !kart.finished) {
+  // Rivals keep finishing after the player does: phase 'finished' must
+  // still count their laps or their progress wraps and gaps explode.
+  if (crossedLine && kart.halfway && race.phase !== 'countdown' && !kart.finished) {
     const lapTime = race.time - kart.lapStartedAt;
     kart.lapTimes.push(lapTime);
     if (!kart.bestLap || lapTime < kart.bestLap) kart.bestLap = lapTime;
@@ -148,6 +164,9 @@ function trackKartProgress(race, kart, dt) {
         race.message = kart.position === 1 ? 'YOU WIN!' : `FINISH — ${ordinal(kart.position)}`;
         race.messageUntil = race.time + 3;
         race.events.push(kart.position === 1 ? 'win' : 'finish');
+        spawnConfettiCannon(race, kart.x, kart.y, 130);
+        spawnFirework(race, kart.x + 160, kart.y - 190);
+        spawnFirework(race, kart.x - 190, kart.y - 140);
       } else if (race.winner === kart) {
         race.message = `${kart.name} TAKES THE FLAG!`;
         race.messageUntil = race.time + 2;
@@ -155,6 +174,7 @@ function trackKartProgress(race, kart, dt) {
     } else {
       kart.lap += 1;
       if (kart.isPlayer) {
+        if (kart.lap === TOTAL_LAPS) spawnConfettiCannon(race, kart.x, kart.y, 70);
         race.message = kart.lap === TOTAL_LAPS ? 'FINAL LAP!' : `LAP ${kart.lap} / ${TOTAL_LAPS}`;
         race.messageUntil = race.time + 1.6;
         race.events.push('lap');
@@ -252,7 +272,7 @@ export function spawnParticles(race, x, y, colour, count, speed) {
     race.particles.push({
       x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v,
       life: 0.45 + race.rng() * 0.4, bornAt: race.time, colour,
-      size: 2 + race.rng() * 3.5,
+      size: 3 + race.rng() * 5,
     });
   }
   if (race.particles.length > 420) race.particles.splice(0, race.particles.length - 420);
@@ -262,12 +282,12 @@ function stepParticles(race, dt) {
   for (const kart of race.karts) {
     const boosting = race.time < kart.boostUntil;
     if (boosting && Math.abs(kart.forwardSpeed) > 200) {
-      spawnParticles(race, kart.x - Math.cos(kart.angle) * 24, kart.y - Math.sin(kart.angle) * 24,
-        kart.isPlayer ? '#ffb84d' : '#ffd23e', 2, 60);
+      spawnParticles(race, kart.x - Math.cos(kart.angle) * 34, kart.y - Math.sin(kart.angle) * 34,
+        kart.isPlayer ? '#ffb84d' : '#ffd23e', 3, 80);
     }
     if (kart.drift.active) {
       const tier = kart.drift.charge >= 1.5 ? '#ff8a3d' : kart.drift.charge >= 0.75 ? '#4fd8ff' : '#e8f4ff';
-      spawnParticles(race, kart.x, kart.y, tier, 2, 90);
+      spawnParticles(race, kart.x, kart.y, tier, 4, 130);
     }
   }
   race.particles = race.particles.filter((p) => race.time - p.bornAt < p.life);
@@ -277,6 +297,41 @@ function stepParticles(race, dt) {
     p.vx *= 0.92;
     p.vy *= 0.92;
   }
+}
+
+// Drift ribbons: rear-wheel marks laid while drifting, fading over ~6s,
+// so a committed slide leaves evidence on the road behind the kart.
+function stepSkidMarks(race) {
+  for (const kart of race.karts) {
+    if (!kart.drift.active || Math.abs(kart.forwardSpeed) < 160) continue;
+    const backX = kart.x - Math.cos(kart.angle) * 24;
+    const backY = kart.y - Math.sin(kart.angle) * 24;
+    const sideX = -Math.sin(kart.angle) * 20;
+    const sideY = Math.cos(kart.angle) * 20;
+    race.skidMarks.push(
+      { x: backX + sideX, y: backY + sideY, bornAt: race.time },
+      { x: backX - sideX, y: backY - sideY, bornAt: race.time },
+    );
+  }
+  race.skidMarks = race.skidMarks.filter((m) => race.time - m.bornAt < 6);
+  if (race.skidMarks.length > 900) {
+    race.skidMarks.splice(0, race.skidMarks.length - 900);
+  }
+}
+
+// Live gap to the leader in seconds, from progress distance at race pace:
+// the standings number that tells you whether the comeback is working.
+export function liveGapSeconds(race, kart) {
+  const leader = race.standings && race.standings[0];
+  if (!leader || kart === leader) return 0;
+  if (kart.finished && leader.finished) return kart.finishTime - leader.finishTime;
+  if (leader.finished) {
+    // Leader's progress carries a finish bonus; measure the rest of the
+    // race distance instead so results gaps stay honest seconds.
+    const remaining = race.track.length * 3 - kart.progress;
+    return Math.max(0.18, remaining / 385);
+  }
+  return Math.max(0, (leader.progress - kart.progress) / 385);
 }
 
 export function updatePositions(race) {
