@@ -8,6 +8,7 @@ import { TRACKS, STEP } from './config.js';
 import { createRace, stepRace, updatePositions } from './race-state.js';
 import { aiInput } from './ai-driver.js';
 import { pointAt, nearestOnTrack } from './track-geometry.js';
+import { spawnConfettiCannon, spawnFirework } from './festival-fx.js';
 
 function runSeconds(race, seconds) {
   const steps = Math.round(seconds / STEP);
@@ -31,41 +32,76 @@ function teleport(race, kart, s, lane, speed) {
   kart.lateral = near.lateral / race.track.halfWidth;
 }
 
-// Cover: the full grid under the FINISH banner, item crates ahead, lap and
-// position HUD live. Camera frames grid + line + first crate row.
+// Cover: the GO launch — full 8-kart grid surging under the checkered
+// FINISH gantry, confetti cannons firing, grandstand crowd, item crates
+// ahead, LAP/POS/live-gap HUD live. Real sim through the countdown.
 function stageGrid(seed) {
   const race = createRace(TRACKS[0], seed);
-  race.time = 0.9; // countdown showing 3
+  runSeconds(race, 3.62); // countdown, then the first surge off the grid
+  for (const kart of race.karts) kart.boostUntil = race.time + 0.9;
+  runSeconds(race, 0.1);
+  race.message = 'GO! 8 KARTS · 3 LAPS';
+  race.messageUntil = race.time + 2;
+  updatePositions(race);
   const start = race.track.samples[0];
   const ahead = pointAt(race.track, race.track.length * 0.055, 0);
   return {
     race,
     screen: 'race',
     camera: {
-      x: (start.x + ahead.x) / 2 - 120,
-      y: (start.y + ahead.y) / 2 + 40,
-      zoom: 1.0,
+      x: (start.x + ahead.x) / 2 - 245,
+      y: (start.y + ahead.y) / 2 + 55,
+      zoom: 1.05,
     },
   };
 }
 
-// Mid-race: fourteen seconds of real racing, player mid-pack with a Turbo
-// Pepper firing, crates and rivals around.
+// Mid-race battle: player in a full slipstream wake behind a rival, item
+// roulette still cycling, a Seeker Spark hunting ahead, a shield bubble
+// and ink slick in frame, live gaps in the standings. Real sim, then the
+// pack is gathered into one readable fight (teleport is staging only;
+// every effect shown is the game's own state).
 function stageRace(seed) {
   const race = createRace(TRACKS[0], seed);
-  runSeconds(race, 26.5);
+  runSeconds(race, 24);
   const player = race.player;
-  player.item = 'pepper';
-  player.itemRollAt = 0;
-  player.boostUntil = race.time + 1.4;
-  player.coins = Math.max(player.coins, 6);
-  race.message = 'TURBO PEPPER!';
+  const baseS = race.track.length * 0.845; // diagonal straight, pack spreads wide
+  race.karts.forEach((kart, i) => {
+    const place = [0, 1, 2, 4, 5, 6, 7, 3][i]; // player 4th, in VEX's wake
+    teleport(race, kart, baseS + (7 - place) * 118,
+      [0.3, -0.32, 0.1, 0.1, -0.42, 0.42, -0.12, 0.28][place], 408);
+    kart.lap = 2;
+    kart.halfway = true;
+    kart.bestLap = 21.4;
+    kart.coins = 3 + (i % 6);
+    kart.graceUntil = race.time + 5;
+    kart.progress = race.track.length + kart.s;
+  });
+  player.item = 'seeker';
+  player.itemRollAt = race.time + 0.8; // roulette visibly cycling
+  player.draft = 1;
+  player.coins = 7;
+  race.karts[0].shieldUntil = race.time + 6;
+  race.karts[1].item = 'pepper';
+  const seekerSpot = pointAt(race.track, baseS + 5 * 118 - 58, 0.1);
+  race.seekers.push({
+    x: seekerSpot.x, y: seekerSpot.y,
+    angle: seekerSpot.angle, speed: 520,
+    owner: player, target: race.karts[2], bornAt: race.time,
+  });
+  const slickSpot = pointAt(race.track, baseS + 40, -0.55);
+  race.slicks.push({ x: slickSpot.x, y: slickSpot.y, owner: race.karts[0], bornAt: race.time, life: 22 });
+  race.raceStartedAt = race.time - 23.1;
+  runSeconds(race, 0.08);
+  player.draft = 1;
+  player.coins = 7;
+  race.message = 'SLIPSTREAM + ITEM ROULETTE!';
   race.messageUntil = race.time + 2;
   updatePositions(race);
   return {
     race,
     screen: 'race',
-    camera: { x: player.x, y: player.y, zoom: 1.02 },
+    camera: { x: player.x + 130, y: player.y - 10, zoom: 1.12 },
   };
 }
 
@@ -110,7 +146,7 @@ function stageShortcut(seed) {
   return {
     race,
     screen: 'race',
-    camera: { x: player.x - 30, y: player.y - 130, zoom: 0.92 },
+    camera: { x: player.x - 30, y: player.y - 110, zoom: 1.04 },
   };
 }
 
@@ -121,7 +157,8 @@ function stageFinish(seed) {
   runSeconds(race, 3.6);
   race.raceStartedAt = race.time - 61.5; // two laps already in the books
   race.karts.forEach((kart, i) => {
-    const behind = kart.isPlayer ? 0 : 260 + i * 190;
+    const behind = kart.isPlayer ? 0 : 200 + i * 135;
+    kart.graceUntil = race.time + 30;
     teleport(race, kart, race.track.length - 320 - behind, kart.isPlayer ? 0 : (i % 2 ? 0.45 : -0.45), 380);
     kart.lap = 3;
     kart.halfway = true;
@@ -138,12 +175,16 @@ function stageFinish(seed) {
     race.events.length = 0;
   }
   // Let the pack roll in behind the banner for the backdrop.
-  runSeconds(race, 1.2);
+  runSeconds(race, 0.7);
+  spawnConfettiCannon(race, race.player.x, race.player.y, 120);
+  spawnFirework(race, race.player.x + 230, race.player.y - 220);
+  spawnFirework(race, race.player.x - 260, race.player.y - 170);
+  runSeconds(race, 0.35);
   updatePositions(race);
   return {
     race,
     screen: 'results',
-    camera: { x: race.player.x, y: race.player.y, zoom: 0.9 },
+    camera: { x: race.player.x, y: race.player.y, zoom: 1.0 },
   };
 }
 
