@@ -4,6 +4,7 @@
 // spins the kart exactly once and grants grace so chain-stuns cannot happen.
 
 import { PHYSICS } from './config.js';
+import { draftTopSpeedBonus } from './slipstream.js';
 
 export function createKartState(racer, slot) {
   return {
@@ -23,6 +24,8 @@ export function createKartState(racer, slot) {
     boostUntil: 0, shieldUntil: 0, magnetUntil: 0,
     spinUntil: 0, graceUntil: 0, spinAngle: 0,
     drift: { active: false, direction: 0, charge: 0 },
+    draft: 0, draftTarget: null, draftAnnounced: false, // slipstream charge
+    species: racer.species || 'cat',
     aiLane: 0, aiLaneUntil: 0, aiItemAt: 0, stuckFor: 0,
     wheelSpin: 0, steerVisual: 0,
   };
@@ -30,7 +33,8 @@ export function createKartState(racer, slot) {
 
 export function topSpeedFor(kart, now) {
   if (now < kart.boostUntil) return PHYSICS.boostTopSpeed;
-  let top = PHYSICS.baseTopSpeed + kart.coins * PHYSICS.coinTopSpeedEach;
+  let top = PHYSICS.baseTopSpeed + kart.coins * PHYSICS.coinTopSpeedEach
+    + draftTopSpeedBonus(kart); // slipstream slingshot headroom
   if (now < kart.magnetUntil) top += 34;
   if (kart.offTrack && !kart.onShortcut) top = Math.min(top, PHYSICS.offTrackTopSpeed);
   if (kart.onShortcut) top = Math.min(top, PHYSICS.offTrackTopSpeed + 55);
