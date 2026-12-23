@@ -1,11 +1,12 @@
-// Lantern Bay Kart GP — shared constants: race shape, the eight racers with
-// their colours, and the two original circuits (spline control points,
-// palettes, shortcut paths). Everything visual or numeric that more than one
-// module needs lives here so the other files stay about behaviour.
+// Lantern Bay Kart GP — shared constants: race shape, the twelve racers
+// with their colours, and the four original championship circuits (spline
+// control points, palettes, shortcut paths, weather grip). Everything
+// visual or numeric that more than one module needs lives here so the
+// other files stay about behaviour.
 
 export const STEP = 1 / 60; // fixed simulation timestep (seconds)
 export const TOTAL_LAPS = 3;
-export const RACER_COUNT = 8;
+export const RACER_COUNT = 12;
 export const KART_RADIUS = 19;
 export const TRACK_HALF_WIDTH = 106;
 
@@ -27,7 +28,7 @@ export const PHYSICS = {
   spinGraceSeconds: 1.6, // cannot be spun again right after
 };
 
-export const ITEM_IDS = ['pepper', 'shield', 'ink', 'seeker', 'magnet'];
+export const ITEM_IDS = ['pepper', 'shield', 'ink', 'seeker', 'magnet', 'comet', 'rocket', 'tide'];
 
 export const ITEM_INFO = {
   pepper: { name: 'TURBO PEPPER', short: 'PEPPER', colour: '#ff5340', hint: 'instant boost' },
@@ -35,6 +36,9 @@ export const ITEM_INFO = {
   ink: { name: 'INK SLICK', short: 'INK', colour: '#b78bff', hint: 'drops a spin slick' },
   seeker: { name: 'SEEKER SPARK', short: 'SEEKER', colour: '#ffd23e', hint: 'hunts the kart ahead' },
   magnet: { name: 'MAGNET BELL', short: 'MAGNET', colour: '#7dff8a', hint: 'pulls coins, adds speed' },
+  comet: { name: 'COMET CROWN', short: 'COMET', colour: '#ffe95e', hint: 'fast + untouchable' },
+  rocket: { name: 'LANTERN ROCKET', short: 'ROCKET', colour: '#ff8a3d', hint: 'straight-line blast' },
+  tide: { name: 'TIDE WAVE', short: 'TIDE', colour: '#37e0c8', hint: 'spins karts nearby' },
 };
 
 // The player is YOU, starting last on the grid: the comeback is the game.
@@ -46,16 +50,23 @@ export const RACERS = [
   { name: 'ORIN', species: 'owl', colour: '#4fd8ff', accent: '#0b4a63', skill: 0.945 },
   { name: 'TALO', species: 'bear', colour: '#ff8a3d', accent: '#6e2f00', skill: 0.92 },
   { name: 'WREN', species: 'hare', colour: '#e8f4ff', accent: '#33506e', skill: 0.935 },
+  { name: 'JUNO', species: 'deer', colour: '#19c2b8', accent: '#063f3c', skill: 0.94 },
+  { name: 'SABLE', species: 'bat', colour: '#6c7bff', accent: '#1d2566', skill: 0.948 },
+  { name: 'MIRA', species: 'owl', colour: '#ff6b6b', accent: '#5e1616', skill: 0.928 },
+  { name: 'TOBY', species: 'frog', colour: '#b8e62e', accent: '#3d5508', skill: 0.918 },
   { name: 'YOU', species: 'cat', colour: '#ff4040', accent: '#ffffff', skill: 1, isPlayer: true },
 ];
 
-// Two circuits. Points are spline control points in world pixels; the
-// shortcut is an explicit dirt polyline cutting one hairpin on each track.
+// Four championship circuits. Points are spline control points in world
+// pixels; the shortcut is an explicit dirt polyline cutting one hairpin on
+// each track. Weather is a handling rule, not a label: gripScale multiplies
+// tyre grip, so the snow circuit genuinely slides where the harbour bites.
 export const TRACKS = [
   {
     id: 'lantern-bay',
     name: 'LANTERN BAY',
     subtitle: 'Night harbour · market hairpin',
+    weather: 'CLEAR NIGHT', gripScale: 1,
     points: [
       [0, -980], [620, -900], [1050, -560], [980, -80], [1240, 380],
       [900, 760], [380, 620], [120, 980], [-420, 1080], [-860, 760],
@@ -75,6 +86,7 @@ export const TRACKS = [
     id: 'cinder-steps',
     name: 'CINDER STEPS',
     subtitle: 'Volcano terraces · caldera shortcut',
+    weather: 'ASH DRIFT', gripScale: 0.88,
     points: [
       [0, -1020], [700, -820], [820, -260], [420, 60], [760, 420],
       [1080, 820], [520, 1060], [-60, 820], [-520, 1080], [-1020, 720],
@@ -90,11 +102,51 @@ export const TRACKS = [
     },
     decorKind: 'ember',
   },
+  {
+    id: 'coral-cove',
+    name: 'CORAL COVE',
+    subtitle: 'Dawn reef · tide-pool esses',
+    weather: 'SEA BREEZE', gripScale: 0.96,
+    points: [
+      [0, -1040], [560, -960], [1080, -640], [900, -160], [1180, 260],
+      [820, 700], [300, 560], [-40, 1020], [-620, 920], [-980, 520],
+      [-760, 40], [-1120, -420], [-820, -860], [-380, -780],
+    ],
+    shortcut: [[1180, 260], [980, 470], [700, 580], [470, 575], [300, 560]],
+    shortcutSign: [1110, 205],
+    palette: {
+      ground: '#0f4d4a', groundAlt: '#14605a', water: '#0a5e7a',
+      road: '#46506b', roadEdge: '#fff7e0', curbA: '#ff7a59', curbB: '#fff7e0',
+      centre: '#ffe95e', dirt: '#c9a86a', decor: '#ff9e7a', decorAlt: '#37e0c8',
+      sky: '#123a5e',
+    },
+    decorKind: 'lantern',
+  },
+  {
+    id: 'aurora-iceway',
+    name: 'AURORA ICEWAY',
+    subtitle: 'Snow ridge · frozen-lake shortcut',
+    weather: 'SNOW · LOW GRIP', gripScale: 0.62,
+    points: [
+      [0, -1000], [640, -880], [1040, -520], [760, -60], [1120, 340],
+      [880, 800], [340, 660], [60, 1040], [-520, 980], [-940, 640],
+      [-720, 160], [-1080, -260], [-880, -720], [-420, -840],
+    ],
+    shortcut: [[1120, 340], [920, 560], [640, 640], [460, 655], [340, 660]],
+    shortcutSign: [1050, 285],
+    palette: {
+      ground: '#b9d6e8', groundAlt: '#a8c9de', water: '#7fb6d9',
+      road: '#33415e', roadEdge: '#ffffff', curbA: '#37e0c8', curbB: '#ffffff',
+      centre: '#ffe95e', dirt: '#8fc3dd', decor: '#37e0c8', decorAlt: '#b78bff',
+      sky: '#10233f',
+    },
+    decorKind: 'lantern',
+  },
 ];
 
 export const CONTROLS_TEXT = [
   'W / ↑  accelerate      S / ↓  brake & reverse',
   'A D / ← →  steer       SHIFT or SPACE  drift (release = mini-turbo)',
   'E or right-click  use item      mouse hold  steer toward pointer',
-  'P pause · M mute · R restart · ENTER start',
+  'P pause · M mute · R restart · 1-4 pick track · ENTER start cup',
 ];
