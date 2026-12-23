@@ -1,4 +1,4 @@
-// Kart rendering: eight karts distinct by colour, each with body, nose,
+// Kart rendering: twelve karts distinct by colour, each with body, nose,
 // spoiler, spinning wheels, driver helmet, number roundel and a name plate.
 // Boost flames, drift smoke, shield bubble, magnet ring and the seeker
 // spark all draw here so effects read before they hit.
@@ -112,6 +112,21 @@ function drawKart(ctx, race, kart) {
     ctx.stroke();
     ctx.restore();
   }
+  if (now < kart.cometUntil) {
+    // Comet Crown aura: a blazing gold ring no rival wants to touch.
+    ctx.save();
+    ctx.translate(kart.x, kart.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, 46 + Math.sin(now * 11) * 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,233,94,0.20)';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(255,210,62,0.95)';
+    ctx.setLineDash([16, 9]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
   if (now < kart.magnetUntil) {
     ctx.save();
     ctx.translate(kart.x, kart.y);
@@ -128,7 +143,7 @@ function drawKart(ctx, race, kart) {
 
 // Character silhouettes: each racer's helmet carries its species — cat and
 // fox ears, frog eyes, bat wings, owl tufts, bear rounds, hare lengths —
-// so the eight drivers differ by shape, not colour alone.
+// so the twelve drivers differ by shape, not colour alone.
 function drawDriverSpecies(ctx, kart) {
   const colour = kart.accent === '#ffffff' ? '#ffd23e' : kart.accent;
   ctx.fillStyle = colour;
@@ -178,6 +193,17 @@ function drawDriverSpecies(ctx, kart) {
       ctx.beginPath();
       ctx.arc(-10, side * 9, 5.5, 0, Math.PI * 2);
       ctx.fill(); ctx.stroke();
+    }
+  } else if (kart.species === 'deer') { // antlers
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 3.5;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-8, side * 7);
+      ctx.lineTo(-18, side * 15);
+      ctx.moveTo(-14, side * 11);
+      ctx.lineTo(-22, side * 11);
+      ctx.stroke();
     }
   } else { // owl tufts
     ear(-6, -9, -1); ear(-6, 9, 1);
@@ -257,7 +283,7 @@ function drawSeekers(ctx, race) {
     ctx.font = 'bold 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('★', 0, 1);
+    ctx.fillText(seeker.kind === 'rocket' ? '➤' : '★', 0, 1);
     ctx.restore();
     if (seeker.target) {
       ctx.save();
