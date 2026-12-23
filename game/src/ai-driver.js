@@ -63,6 +63,10 @@ function maybeUseItem(race, kart) {
   else if (kart.item === 'magnet') fire = race.rng() < 0.03;
   else if (kart.item === 'ink') fire = kart.position <= 4 && race.rng() < 0.025;
   else if (kart.item === 'seeker') fire = kart.position > 1 && race.rng() < 0.04;
+  else if (kart.item === 'comet') fire = Math.abs(kart.lateral) < 0.9 && kart.forwardSpeed > 200;
+  else if (kart.item === 'rocket') fire = kart.position > 1 && Math.abs(kart.lateral) < 0.7 && race.rng() < 0.05;
+  else if (kart.item === 'tide') fire = race.karts.some((o) => o !== kart
+    && Math.hypot(o.x - kart.x, o.y - kart.y) < 180) && race.rng() < 0.06;
   if (fire) race.pendingItemUse.push(kart);
   else kart.aiItemAt = now + 0.4;
 }
