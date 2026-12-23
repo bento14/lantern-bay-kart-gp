@@ -9,20 +9,25 @@ import { applyHit } from './kart-physics.js';
 
 export { ITEM_INFO };
 
-// position 1..8 -> weighted table. Comeback items grow toward the back.
+// position 1..12 -> weighted table. Comeback items grow toward the back:
+// leaders draw defence, the tail draws Comet Crown and Tide Wave.
 const ROLL_TABLE = [
-  [['ink', 34], ['shield', 30], ['pepper', 20], ['magnet', 16]],
-  [['ink', 26], ['shield', 26], ['pepper', 26], ['magnet', 14], ['seeker', 8]],
-  [['pepper', 32], ['shield', 20], ['ink', 18], ['magnet', 16], ['seeker', 14]],
-  [['pepper', 34], ['seeker', 20], ['magnet', 18], ['shield', 14], ['ink', 14]],
-  [['pepper', 34], ['seeker', 24], ['magnet', 20], ['shield', 12], ['ink', 10]],
-  [['pepper', 36], ['seeker', 26], ['magnet', 22], ['shield', 10], ['ink', 6]],
-  [['pepper', 38], ['seeker', 28], ['magnet', 24], ['shield', 10]],
-  [['pepper', 40], ['seeker', 30], ['magnet', 22], ['shield', 8]],
+  [['ink', 30], ['shield', 28], ['rocket', 18], ['pepper', 14], ['magnet', 10]],
+  [['ink', 24], ['shield', 24], ['rocket', 20], ['pepper', 18], ['magnet', 14]],
+  [['pepper', 28], ['rocket', 20], ['shield', 18], ['ink', 14], ['magnet', 12], ['seeker', 8]],
+  [['pepper', 30], ['seeker', 18], ['rocket', 16], ['magnet', 14], ['shield', 12], ['ink', 10]],
+  [['pepper', 30], ['seeker', 20], ['magnet', 16], ['rocket', 14], ['tide', 10], ['shield', 10]],
+  [['pepper', 30], ['seeker', 22], ['magnet', 16], ['tide', 12], ['rocket', 12], ['shield', 8]],
+  [['pepper', 30], ['seeker', 24], ['magnet', 16], ['tide', 14], ['comet', 8], ['shield', 8]],
+  [['pepper', 28], ['seeker', 24], ['comet', 14], ['tide', 14], ['magnet', 12], ['shield', 8]],
+  [['comet', 22], ['pepper', 26], ['seeker', 22], ['tide', 16], ['magnet', 14]],
+  [['comet', 26], ['pepper', 24], ['seeker', 20], ['tide', 18], ['magnet', 12]],
+  [['comet', 30], ['tide', 20], ['pepper', 22], ['seeker', 18], ['magnet', 10]],
+  [['comet', 34], ['tide', 22], ['pepper', 20], ['seeker', 16], ['magnet', 8]],
 ];
 
 export function rollItem(rng, position) {
-  const table = ROLL_TABLE[Math.max(0, Math.min(7, position - 1))];
+  const table = ROLL_TABLE[Math.max(0, Math.min(11, position - 1))];
   let total = 0;
   for (const [, weight] of table) total += weight;
   let pick = rng() * total;
@@ -54,6 +59,39 @@ export function useItem(race, kart) {
     const backY = kart.y - Math.sin(kart.angle) * 34;
     race.slicks.push({ x: backX, y: backY, owner: kart, bornAt: now, life: 22 });
     race.events.push('ink-drop');
+  } else if (item === 'comet') {
+    kart.cometUntil = now + 5.5;
+    kart.boostUntil = Math.max(kart.boostUntil, now + 5.5);
+    race.events.push('comet-up');
+  } else if (item === 'rocket') {
+    // Lantern Rocket: no homing, pure straight-line speed — aim matters.
+    race.seekers.push({
+      x: kart.x + Math.cos(kart.angle) * 34,
+      y: kart.y + Math.sin(kart.angle) * 34,
+      angle: kart.angle, speed: 760, owner: kart, target: null,
+      bornAt: now, kind: 'rocket',
+    });
+    race.events.push('rocket-fire');
+  } else if (item === 'tide') {
+    // Tide Wave: a ring around the kart spins everyone caught close.
+    let caught = 0;
+    for (const other of race.karts) {
+      if (other === kart) continue;
+      if (Math.hypot(other.x - kart.x, other.y - kart.y) < 205) {
+        if (applyHit(other, now) === 'spun') caught += 1;
+      }
+    }
+    for (let i = 0; i < 42; i += 1) {
+      const angle = (i / 42) * Math.PI * 2;
+      race.particles.push({
+        x: kart.x + Math.cos(angle) * 60, y: kart.y + Math.sin(angle) * 60,
+        vx: Math.cos(angle) * 340, vy: Math.sin(angle) * 340,
+        life: 0.55, bornAt: now, colour: '#37e0c8', size: 7,
+      });
+    }
+    race.events.push('tide-wave');
+    if (kart.isPlayer && caught) race.message = `TIDE WAVE CAUGHT ${caught}!`;
+    if (kart.isPlayer && caught) race.messageUntil = now + 1.6;
   } else if (item === 'seeker') {
     const target = kartAheadOf(race, kart);
     race.seekers.push({
@@ -103,15 +141,18 @@ export function stepHazards(race, dt) {
   const survivors = [];
   for (const seeker of race.seekers) {
     if (now - seeker.bornAt > 7) continue;
-    if (!seeker.target || seeker.target.finished) seeker.target = kartAheadOf(race, seeker.owner);
-    if (seeker.target) {
+    const isRocket = seeker.kind === 'rocket';
+    if (!isRocket && (!seeker.target || seeker.target.finished)) {
+      seeker.target = kartAheadOf(race, seeker.owner);
+    }
+    if (!isRocket && seeker.target) {
       const wanted = Math.atan2(seeker.target.y - seeker.y, seeker.target.x - seeker.x);
       let turn = wanted - seeker.angle;
       while (turn > Math.PI) turn -= Math.PI * 2;
       while (turn < -Math.PI) turn += Math.PI * 2;
       seeker.angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, turn));
     }
-    seeker.speed = Math.min(640, seeker.speed + 420 * dt);
+    seeker.speed = isRocket ? 760 : Math.min(640, seeker.speed + 420 * dt);
     seeker.x += Math.cos(seeker.angle) * seeker.speed * dt;
     seeker.y += Math.sin(seeker.angle) * seeker.speed * dt;
     let consumed = false;
