@@ -32,7 +32,7 @@ function teleport(race, kart, s, lane, speed) {
   kart.lateral = near.lateral / race.track.halfWidth;
 }
 
-// Cover: the GO launch — full 8-kart grid surging under the checkered
+// Cover: the GO launch — full 12-kart grid surging under the checkered
 // FINISH gantry, confetti cannons firing, grandstand crowd, item crates
 // ahead, LAP/POS/live-gap HUD live. Real sim through the countdown.
 function stageGrid(seed) {
@@ -40,7 +40,7 @@ function stageGrid(seed) {
   runSeconds(race, 3.62); // countdown, then the first surge off the grid
   for (const kart of race.karts) kart.boostUntil = race.time + 0.9;
   runSeconds(race, 0.1);
-  race.message = 'GO! 8 KARTS · 3 LAPS';
+  race.message = 'GO! 12 KARTS · 4-TRACK CUP';
   race.messageUntil = race.time + 2;
   updatePositions(race);
   const start = race.track.samples[0];
@@ -49,9 +49,9 @@ function stageGrid(seed) {
     race,
     screen: 'race',
     camera: {
-      x: (start.x + ahead.x) / 2 - 245,
-      y: (start.y + ahead.y) / 2 + 55,
-      zoom: 1.05,
+      x: (start.x + ahead.x) / 2 - 325,
+      y: (start.y + ahead.y) / 2 + 85,
+      zoom: 0.88,
     },
   };
 }
@@ -67,9 +67,9 @@ function stageRace(seed) {
   const player = race.player;
   const baseS = race.track.length * 0.845; // diagonal straight, pack spreads wide
   race.karts.forEach((kart, i) => {
-    const place = [0, 1, 2, 4, 5, 6, 7, 3][i]; // player 4th, in VEX's wake
-    teleport(race, kart, baseS + (7 - place) * 118,
-      [0.3, -0.32, 0.1, 0.1, -0.42, 0.42, -0.12, 0.28][place], 408);
+    const place = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 3][i]; // player 4th
+    teleport(race, kart, baseS + (11 - place) * 104,
+      [0.3, -0.32, 0.1, 0.1, -0.42, 0.42, -0.12, 0.28, -0.28, 0.14, -0.14, 0.36][place], 408);
     kart.lap = 2;
     kart.halfway = true;
     kart.bestLap = 21.4;
@@ -77,17 +77,19 @@ function stageRace(seed) {
     kart.graceUntil = race.time + 5;
     kart.progress = race.track.length + kart.s;
   });
-  player.item = 'seeker';
+  player.item = 'comet';
   player.itemRollAt = race.time + 0.8; // roulette visibly cycling
   player.draft = 1;
   player.coins = 7;
   race.karts[0].shieldUntil = race.time + 6;
-  race.karts[1].item = 'pepper';
-  const seekerSpot = pointAt(race.track, baseS + 5 * 118 - 58, 0.1);
+  race.karts[1].cometUntil = race.time + 5; // rival comet aura in frame
+  race.karts[1].boostUntil = race.time + 5;
+  race.karts[2].item = 'rocket';
+  const seekerSpot = pointAt(race.track, baseS + 8.7 * 104, -0.58);
   race.seekers.push({
     x: seekerSpot.x, y: seekerSpot.y,
-    angle: seekerSpot.angle, speed: 520,
-    owner: player, target: race.karts[2], bornAt: race.time,
+    angle: seekerSpot.angle, speed: 760,
+    owner: player, target: null, bornAt: race.time, kind: 'rocket',
   });
   const slickSpot = pointAt(race.track, baseS + 40, -0.55);
   race.slicks.push({ x: slickSpot.x, y: slickSpot.y, owner: race.karts[0], bornAt: race.time, life: 22 });
@@ -95,7 +97,7 @@ function stageRace(seed) {
   runSeconds(race, 0.08);
   player.draft = 1;
   player.coins = 7;
-  race.message = 'SLIPSTREAM + ITEM ROULETTE!';
+  race.message = 'SLIPSTREAM + COMET + ROCKET!';
   race.messageUntil = race.time + 2;
   updatePositions(race);
   return {
@@ -105,10 +107,10 @@ function stageRace(seed) {
   };
 }
 
-// The dirt shortcut on Cinder Steps, taken at drift charge with boost,
-// rivals still on the long way round, sign in frame.
+// The frozen-lake shortcut on Aurora Iceway (snow, low grip), taken at
+// drift charge with boost, rivals on the long way round, sign in frame.
 function stageShortcut(seed) {
-  const race = createRace(TRACKS[1], seed);
+  const race = createRace(TRACKS[3], seed);
   runSeconds(race, 3.6); // through countdown
   const player = race.player;
   const cut = race.track.shortcut;
@@ -132,7 +134,7 @@ function stageShortcut(seed) {
   // Rivals on the main road beside the cut, so the gain is visible.
   race.karts.forEach((kart, i) => {
     if (kart.isPlayer) return;
-    teleport(race, kart, race.track.length * (0.345 + i * 0.01), i % 2 ? 0.4 : -0.4, 330);
+    teleport(race, kart, race.track.length * (0.295 + i * 0.0075), i % 2 ? 0.4 : -0.4, 330);
     kart.lap = 2;
     kart.halfway = true;
   });
@@ -140,7 +142,7 @@ function stageShortcut(seed) {
   player.drift.active = true;
   player.drift.charge = 1.7;
   player.boostUntil = race.time + 1.2;
-  race.message = 'SHORTCUT + DRIFT BOOST!';
+  race.message = 'ICE SHORTCUT + DRIFT BOOST!';
   race.messageUntil = race.time + 2;
   updatePositions(race);
   return {
@@ -157,7 +159,7 @@ function stageFinish(seed) {
   runSeconds(race, 3.6);
   race.raceStartedAt = race.time - 61.5; // two laps already in the books
   race.karts.forEach((kart, i) => {
-    const behind = kart.isPlayer ? 0 : 200 + i * 135;
+    const behind = kart.isPlayer ? 0 : 170 + i * 92;
     kart.graceUntil = race.time + 30;
     teleport(race, kart, race.track.length - 320 - behind, kart.isPlayer ? 0 : (i % 2 ? 0.45 : -0.45), 380);
     kart.lap = 3;
