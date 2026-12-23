@@ -21,7 +21,8 @@ export function createKartState(racer, slot) {
     lapStartedAt: 0, lapTimes: [], bestLap: null,
     finished: false, finishTime: null, position: slot + 1,
     item: null, itemRollAt: 0, coins: 0,
-    boostUntil: 0, shieldUntil: 0, magnetUntil: 0,
+    boostUntil: 0, shieldUntil: 0, magnetUntil: 0, cometUntil: 0,
+    gripScale: 1, // weather grip, set from the circuit at race creation
     spinUntil: 0, graceUntil: 0, spinAngle: 0,
     drift: { active: false, direction: 0, charge: 0 },
     draft: 0, draftTarget: null, draftAnnounced: false, // slipstream charge
@@ -32,6 +33,7 @@ export function createKartState(racer, slot) {
 }
 
 export function topSpeedFor(kart, now) {
+  if (now < kart.cometUntil) return PHYSICS.boostTopSpeed + 36; // Comet Crown
   if (now < kart.boostUntil) return PHYSICS.boostTopSpeed;
   let top = PHYSICS.baseTopSpeed + kart.coins * PHYSICS.coinTopSpeedEach
     + draftTopSpeedBonus(kart); // slipstream slingshot headroom
@@ -78,7 +80,9 @@ export function stepKartPhysics(kart, input, dt, now, events) {
   forward -= forward * PHYSICS.drag * dt * (forward > top ? 2.6 : 0.32);
   if (!input.throttle && !input.brake) forward -= forward * 0.7 * dt;
 
-  const grip = kart.drift.active ? PHYSICS.gripDrift : PHYSICS.gripNormal;
+  // Weather grip: snow (0.62) slides, ash (0.88) loosens, harbour bites.
+  const grip = (kart.drift.active ? PHYSICS.gripDrift : PHYSICS.gripNormal)
+    * (kart.gripScale || 1);
   lateral -= lateral * Math.min(1, grip * dt);
   if (kart.offTrack && !kart.onShortcut) forward -= forward * 1.15 * dt;
 
@@ -130,6 +134,7 @@ export function driftChargeTier(kart) {
 // a coin spill. Returns what happened so callers can message it.
 export function applyHit(kart, now) {
   if (kart.finished) return 'finished';
+  if (now < kart.cometUntil) return 'comet'; // Comet Crown: untouchable
   if (now < kart.shieldUntil) {
     kart.shieldUntil = 0;
     return 'shielded';
