@@ -119,3 +119,69 @@ Head-to-head (contact sheet 768 cover + 3 small, v2 vs v1):
   brighter results with gaps/confetti. WIN.
 5 Structure: two new single-job modules with mechanic names. WIN.
 Gate verdict: submit v2.
+
+## V3 UPGRADE — 2026-12-23 (r2: 211/5180, score 661994, paid top 50,
+## final-heat seats top 200: v2 is outside both, v3 must jump scope)
+Fee re-verified live API: entryFeeUsd null, entryFeesUsd "0.00", free.
+Rounds live: r3 cutoff 2026-12-23T10:00Z (17:00 WIB), final 16:00Z
+(23:00 WIB). Platform quota RULES.txt: at most 10 submissions per UTC
+day, 20 in all; v2 received 2026-12-22T23:14Z, so v3 is the first
+submission of the Dec 23 UTC day. Skills re-read in full, security-
+checked (methodology only): game-development + eval-frameworks.
+
+### Analysis 1 — criteria / why v2 sits at 211
+Judge criteria order: complete game in screenshots, fun/depth, feel,
+look/originality, structure. Neighbours at ranks 206-216 advertise
+12 racers, 7 tracks, 18 items, 6 modes, 36 racers, championship podium.
+V2 (8 karts, 2 tracks, 5 items) reads smaller on criterion 2 at a
+glance however polished; cover bottom half is empty ground. Depth, not
+another polish pass, is the lever.
+
+### Analysis 2 — concepts compared
+A. Zoom/polish only. Rejected: v2 already did this (586 -> 211); the
+   remaining gap is scope a judge can count.
+B. Pseudo-3D rewrite. Rejected: throws away a proven sim, grid/items/
+   lap read worse shrunk, bug risk before the 17:00 WIB r3 cutoff.
+C. CHOSEN "Championship Cup": 12 karts (4 new character drivers incl.
+   deer antlers), 4 circuits (add Coral Cove dawn reef + Aurora Iceway
+   snow), weather as a handling rule (gripScale 1 / 0.88 ash / 0.96 sea
+   breeze / 0.62 snow), 8 items (add Comet Crown fast+untouchable+
+   contact spin, straight-line Lantern Rocket, Tide Wave ring spin;
+   12-place position-weighted roll table), championship points
+   15-12-10-8-7-6-5-4-3-2-1-0 across all 4 races with earned+running
+   total in results and a NEXT CUP TRACK loop. Every addition is real
+   sim state and staged in a screenshot: cover 12-kart GO grid, shot 2
+   slipstream + comet aura + rocket + roulette, shot 3 ice shortcut
+   drift at 1st on the snow circuit, shot 4 cup results 12 rows.
+
+### Analysis 3 — build weaknesses hunted
+- 12 karts vs grid/standings/results height: 2x6 grid, standings rows
+  23px, results rows 34px, all fit 1280x720 with plates readable.
+- New tracks must be finishable by AI: headless sim, all 4 circuits
+  finish ~63-68s, every kart lap 3, no stuck pack.
+- New items must roll and fire: 4,000-roll coverage = all 8 items;
+  comet/rocket/tide useItem verified; AI fires all three with intent.
+- Snow grip must not break laps: Iceway sim finishes, player AI 1st.
+- Screenshots real Chromium renders of staged sim, JPEG 140-172KiB
+  (<256KiB), 1280x720; cover shows grid+FINISH+crates+LAP 1/3+12th.
+
+### V3 file reviews (3x) + head-to-head gate
+Pass 1 compliance: static game/, no network refs added, 4 screenshots
+<=256KiB, LICENSE unchanged, vendor unchanged, dossier builds locally
+(MAKEFUN_OUTPUT_DIR), menu renders 4 track cards + START CUP.
+Pass 2 entry files: new single-job module championship-cup.js
+(createChampionshipCup/awardCupPoints/cupStandings/cupPointsForPlace)
+named for the outline; config carries 12 racers/4 tracks/8 items/
+weather grip; items.js 12-place roll table; kart-physics comet +
+gripScale; ordinal to 12th.
+Pass 3 package: README title/features updated to 12-kart cup, badges
+unchanged (competition/rank/reward, bento14/lantern-bay-kart-gp).
+Head-to-head v3 vs v2 per criterion:
+1 Complete: 12-kart grid + FINISH + crates + LAP/POS vs 8-kart. WIN.
+2 Fun/depth: 4 tracks, cup points, weather grip, 8 items vs 2/5. WIN.
+3 Feel/polish: comet aura, rocket, tide ring, snow slide added to
+   drift/slipstream. WIN.
+4 Look/originality: dawn reef + snow aurora palettes vs night/volcano
+   only; deer silhouette added. WIN.
+5 Structure: championship-cup module + named mechanics. WIN.
+Gate verdict: submit v3 before r3 cutoff 17:00 WIB.
