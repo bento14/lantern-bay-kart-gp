@@ -37,6 +37,7 @@ export function createRace(trackDefinition, seed) {
   };
   RACERS.forEach((racer, slot) => {
     const kart = createKartState(racer, slot);
+    kart.gripScale = trackDefinition.gripScale ?? 1; // weather handling
     placeOnGrid(race, kart, slot);
     race.karts.push(kart);
     if (kart.isPlayer) race.player = kart;
@@ -45,11 +46,11 @@ export function createRace(trackDefinition, seed) {
   return race;
 }
 
-// Two-by-four grid behind the finish line, player in the last slot.
+// Two-by-six grid behind the finish line, player in the last (12th) slot.
 export function placeOnGrid(race, kart, slot) {
   const row = Math.floor(slot / 2);
   const column = slot % 2 === 0 ? -0.48 : 0.48;
-  const s = -80 - row * 98; // roomier grid: bigger karts, readable plates
+  const s = -80 - row * 94; // roomier grid: bigger karts, readable plates
   const spot = pointAt(race.track, s, column);
   kart.x = spot.x;
   kart.y = spot.y;
@@ -209,6 +210,13 @@ function resolveKartCollisions(race) {
         a.vx -= nx * bump; a.vy -= ny * bump;
         b.vx += nx * bump; b.vy += ny * bump;
         if (a.isPlayer || b.isPlayer) race.events.push('bump');
+        // Comet Crown contact: touching the comet spins you, once.
+        if (race.time < a.cometUntil && applyHit(b, race.time) === 'spun') {
+          race.events.push(b.isPlayer ? 'player-hit' : 'rival-hit');
+        }
+        if (race.time < b.cometUntil && applyHit(a, race.time) === 'spun') {
+          race.events.push(a.isPlayer ? 'player-hit' : 'rival-hit');
+        }
       }
     }
   }
@@ -347,7 +355,8 @@ export function updatePositions(race) {
 }
 
 export function ordinal(n) {
-  return ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][n - 1] || `${n}th`;
+  return ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th',
+    '9th', '10th', '11th', '12th'][n - 1] || `${n}th`;
 }
 
 export function formatRaceTime(seconds) {
