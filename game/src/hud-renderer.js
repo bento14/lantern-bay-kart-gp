@@ -52,7 +52,7 @@ function drawLapPanel(ctx, race, view) {
 function drawPositionBadge(ctx, race, view) {
   const player = race.player;
   const x = view.width / 2;
-  panel(ctx, x - 92, 14, 184, 92);
+  panel(ctx, x - 92, 14, 184, 98);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = player.position === 1 ? '#ffd23e' : '#ffffff';
@@ -60,18 +60,21 @@ function drawPositionBadge(ctx, race, view) {
   ctx.fillText(ordinal(player.position), x, 52);
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillStyle = '#9fd8ff';
-  ctx.fillText(`of ${race.karts.length} · ${race.track.definition.name}`, x, 88);
+  ctx.fillText(`of ${race.karts.length} · ${race.track.definition.name}`, x, 84);
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.fillStyle = '#ffd23e';
+  ctx.fillText(race.track.definition.weather || '', x, 100);
 }
 
 function drawStandings(ctx, race) {
-  panel(ctx, 18, 148, 222, 30 + race.karts.length * 27);
+  panel(ctx, 18, 148, 222, 34 + race.karts.length * 23);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillText('STANDINGS', 32, 164);
+  ctx.fillText('STANDINGS · 12 KARTS', 32, 166);
   race.standings.forEach((kart, i) => {
-    const y = 190 + i * 27;
+    const y = 192 + i * 23;
     ctx.fillStyle = kart.colour;
     roundRect(ctx, 30, y - 9, 18, 18, 5);
     ctx.fill();
@@ -267,13 +270,13 @@ export function drawMenu(ctx, view, ui) {
   ctx.fillText('LANTERN BAY KART GP', view.width / 2, 104);
   ctx.font = 'bold 25px system-ui, sans-serif';
   ctx.fillStyle = '#e8f4ff';
-  ctx.fillText('8 karts · 3 laps · slipstream, drift, item roulette, shortcut — finish first', view.width / 2, 158);
+  ctx.fillText('12 karts · 4-track championship cup · 8 items · slipstream, drift, shortcuts', view.width / 2, 158);
 
   TRACKS.forEach((track, i) => {
     const w = 430;
-    const h = 148;
-    const x = view.width / 2 - w - 18 + i * (w + 36);
-    const y = 208;
+    const h = 118;
+    const x = view.width / 2 - w - 18 + (i % 2) * (w + 36);
+    const y = 186 + Math.floor(i / 2) * (h + 18);
     const chosen = ui.trackIndex === i;
     ctx.fillStyle = chosen ? 'rgba(255,157,46,0.92)' : 'rgba(8,12,22,0.82)';
     roundRect(ctx, x, y, w, h, 18);
@@ -283,18 +286,18 @@ export function drawMenu(ctx, view, ui) {
     ctx.stroke();
     ctx.fillStyle = chosen ? '#2b1500' : '#ffd23e';
     ctx.font = 'bold 36px system-ui, sans-serif';
-    ctx.fillText(`${i + 1}. ${track.name}`, x + w / 2, y + 42);
-    ctx.font = '600 19px system-ui, sans-serif';
+    ctx.fillText(`${i + 1}. ${track.name}`, x + w / 2, y + 34);
+    ctx.font = '600 17px system-ui, sans-serif';
     ctx.fillStyle = chosen ? '#4a2700' : '#c9d8ea';
-    ctx.fillText(track.subtitle, x + w / 2, y + 84);
+    ctx.fillText(`${track.subtitle} · ${track.weather}`, x + w / 2, y + 70);
     ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText(chosen ? '✓ SELECTED — click again / ENTER to race' : 'click to select', x + w / 2, y + 118);
+    ctx.fillText(chosen ? '✓ CUP RACE — click again / ENTER' : 'click to select', x + w / 2, y + 98);
     ui.buttons.push({ id: `track-${i}`, x, y, w, h });
   });
 
   const bw = 380;
   const bx = view.width / 2 - bw / 2;
-  const by = 396;
+  const by = 470;
   ctx.fillStyle = '#ff4040';
   roundRect(ctx, bx, by, bw, 78, 18);
   ctx.fill();
@@ -303,12 +306,12 @@ export function drawMenu(ctx, view, ui) {
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 40px system-ui, sans-serif';
-  ctx.fillText('▶  START RACE', view.width / 2, by + 41);
+  ctx.fillText('▶  START CUP', view.width / 2, by + 41);
   ui.buttons.push({ id: 'start', x: bx, y: by, w: bw, h: 78 });
 
-  ctx.font = '600 20px system-ui, sans-serif';
+  ctx.font = '600 19px system-ui, sans-serif';
   ctx.fillStyle = '#e8f4ff';
-  CONTROLS_TEXT.forEach((line, i) => ctx.fillText(line, view.width / 2, 522 + i * 30));
+  CONTROLS_TEXT.forEach((line, i) => ctx.fillText(line, view.width / 2, 578 + i * 27));
 }
 
 export function drawResults(ctx, race, view, ui) {
@@ -326,22 +329,30 @@ export function drawResults(ctx, race, view, ui) {
   ctx.fillText(title, view.width / 2, 92);
   ctx.font = 'bold 24px system-ui, sans-serif';
   ctx.fillStyle = '#c9d8ea';
-  ctx.fillText(`${race.track.definition.name} · your time ${formatRaceTime(player.finishTime)} · best lap ${formatRaceTime(player.bestLap)}`, view.width / 2, 146);
+  const cup = ui.cup;
+  const cupText = cup ? ` · CUP RACE ${cup.raceNumber}/4 · YOU ${cup.pointsByName.YOU || 0} PTS` : '';
+  ctx.fillText(`${race.track.definition.name} · your time ${formatRaceTime(player.finishTime)} · best lap ${formatRaceTime(player.bestLap)}${cupText}`, view.width / 2, 146);
 
-  const tableW = 620;
+  const tableW = 680;
   const x = view.width / 2 - tableW / 2;
-  let y = 188;
-  panel(ctx, x, y, tableW, race.karts.length * 44 + 24);
+  let y = 168;
+  panel(ctx, x, y, tableW, race.karts.length * 34 + 20);
   let previousGap = 0;
   race.standings.forEach((kart, i) => {
-    const rowY = y + 34 + i * 44;
+    const rowY = y + 27 + i * 34;
     ctx.fillStyle = kart.colour;
-    roundRect(ctx, x + 24, rowY - 15, 30, 30, 8);
+    roundRect(ctx, x + 24, rowY - 12, 24, 24, 7);
     ctx.fill();
     ctx.textAlign = 'left';
     ctx.fillStyle = kart.isPlayer ? '#ffd23e' : '#e8f4ff';
-    ctx.font = kart.isPlayer ? 'bold 26px system-ui, sans-serif' : '600 24px system-ui, sans-serif';
-    ctx.fillText(`${i + 1}. ${kart.name}${kart.isPlayer ? '  ← YOU' : ''}`, x + 70, rowY);
+    ctx.font = kart.isPlayer ? 'bold 23px system-ui, sans-serif' : '600 21px system-ui, sans-serif';
+    ctx.fillText(`${i + 1}. ${kart.name}${kart.isPlayer ? '  ← YOU' : ''}`, x + 62, rowY);
+    if (cup) {
+      ctx.fillStyle = '#7dff8a';
+      ctx.font = 'bold 19px system-ui, sans-serif';
+      const earned = ui.cupEarned ? ui.cupEarned[kart.name] : 0;
+      ctx.fillText(`+${earned} · CUP ${cup.pointsByName[kart.name] || 0}`, x + 300, rowY);
+    }
     ctx.textAlign = 'right';
     // Gaps never go backwards down the table: estimates for karts still
     // rolling are floored just behind the kart above them.
@@ -352,8 +363,8 @@ export function drawResults(ctx, race, view, ui) {
     ctx.fillText(kart.finished || i > 0 ? gap : `lap ${kart.lap}`, x + tableW - 28, rowY);
     ctx.textAlign = 'center';
   });
-  y += race.karts.length * 44 + 48;
-  const buttons = [['restart', '↻ RACE AGAIN'], ['menu', '☰ MENU']];
+  y += race.karts.length * 34 + 36;
+  const buttons = [['next-track', '▶ NEXT CUP TRACK'], ['menu', '☰ MENU']];
   buttons.forEach(([id, label], i) => {
     const w = 290;
     const bx = view.width / 2 - w - 16 + i * (w + 32);
