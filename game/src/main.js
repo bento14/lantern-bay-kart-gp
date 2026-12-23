@@ -4,7 +4,8 @@
 // kart-renderer and hud-renderer. ?shot=grid|race|shortcut|finish renders
 // a deterministic staged frame for screenshots.
 
-import { TRACKS, STEP } from './config.js';
+import { TRACKS, STEP, RACERS } from './config.js';
+import { createChampionshipCup, awardCupPoints } from './championship-cup.js';
 import { createRace, stepRace } from './race-state.js';
 import { drawWorld } from './track-renderer.js';
 import { drawKarts } from './kart-renderer.js';
@@ -23,7 +24,10 @@ const audio = new KartAudio();
 const seed = seedFromQuery(window.location.search);
 const shotName = new URLSearchParams(window.location.search).get('shot');
 
-const ui = { trackIndex: 0, paused: false, buttons: [] };
+const ui = {
+  trackIndex: 0, paused: false, buttons: [],
+  cup: createChampionshipCup(RACERS), cupEarned: null, cupAwardedFor: null,
+};
 let screen = 'menu'; // menu | race | results
 let race = createRace(TRACKS[0], seed);
 race.attract = true; // menu backdrop: the whole pack, player included, self-drives
@@ -38,6 +42,16 @@ if (shotName) {
   screen = staged.screen;
   camera = staged.camera;
   ui.trackIndex = TRACKS.indexOf(race.track.definition);
+  if (shotName === 'finish') {
+    // Cup race 3 of 4 already in the books: show running championship
+    // points beside the points this race just earned.
+    ui.cup.raceNumber = 3;
+    RACERS.forEach((racer, i) => {
+      ui.cup.pointsByName[racer.name] = racer.isPlayer ? 27 : 8 + ((i * 7) % 19);
+    });
+    ui.cupEarned = awardCupPoints(ui.cup, race.standings);
+    ui.cupAwardedFor = race;
+  }
 }
 
 function resizeCanvas() {
@@ -63,7 +77,16 @@ function startRace(trackIndex) {
   camera = { x: race.player.x, y: race.player.y, zoom: 1 };
   announcedPhase = '';
   audio.ensureStarted();
-  statusLine.textContent = `${TRACKS[trackIndex].name}: countdown started. You start 8th of 8.`;
+  statusLine.textContent = `${TRACKS[trackIndex].name}: countdown started. You start 12th of 12.`;
+}
+
+// Advance the championship: next circuit, points carried over. After the
+// fourth race the cup resets so a fresh championship can begin.
+function nextCupRace() {
+  ui.cup.raceNumber = ui.cup.raceNumber >= TRACKS.length ? 1 : ui.cup.raceNumber + 1;
+  if (ui.cup.raceNumber === 1) ui.cup = createChampionshipCup(RACERS);
+  ui.cupEarned = null;
+  startRace((ui.trackIndex + 1) % TRACKS.length);
 }
 
 function pointerSteer() {
@@ -84,12 +107,14 @@ function handleUiCommands() {
   if (screen === 'menu') {
     if (input.wasPressed('1')) ui.trackIndex = 0;
     if (input.wasPressed('2')) ui.trackIndex = 1;
+    if (input.wasPressed('3')) ui.trackIndex = 2;
+    if (input.wasPressed('4')) ui.trackIndex = 3;
     if (input.wasPressed('enter', ' ')) startRace(ui.trackIndex);
   } else if (screen === 'race') {
     if (input.wasPressed('p', 'escape')) ui.paused = !ui.paused;
     if (input.wasPressed('r')) startRace(ui.trackIndex);
   } else if (screen === 'results') {
-    if (input.wasPressed('enter', 'r')) startRace(ui.trackIndex);
+    if (input.wasPressed('enter', 'r')) nextCupRace();
     if (input.wasPressed('escape')) screen = 'menu';
   }
   if (input.wasPressed('click') && input.clickPoint) {
@@ -98,7 +123,7 @@ function handleUiCommands() {
       const { x, y } = input.clickPoint;
       if (x < button.x || x > button.x + button.w || y < button.y || y > button.y + button.h) continue;
       if (button.id === 'start') startRace(ui.trackIndex);
-      else if (button.id === 'restart') startRace(ui.trackIndex);
+      else if (button.id === 'next-track' || button.id === 'restart') nextCupRace();
       else if (button.id === 'menu') screen = 'menu';
       else if (button.id.startsWith('track-')) {
         const index = Number(button.id.slice(6));
@@ -135,7 +160,11 @@ function updateSimulation(dt) {
   if (race.phase === 'finished' && screen === 'race') {
     screen = 'results';
     audio.silenceEngine();
-    statusLine.textContent = `Race finished. You placed ${player.position} of 8.`;
+    if (ui.cupAwardedFor !== race) {
+      ui.cupAwardedFor = race;
+      ui.cupEarned = awardCupPoints(ui.cup, race.standings);
+    }
+    statusLine.textContent = `Race finished. You placed ${player.position} of 12.`;
   }
   if (race.phase !== announcedPhase) {
     announcedPhase = race.phase;
